@@ -518,20 +518,22 @@ function setView(v){
   document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
   if(v==='agenda')renderAgenda(); else {fit();deps();}
 }
-function agendaRows(day){
+function agendaPass(){
   const q=document.getElementById('fq').value.trim().toLowerCase();
   const fp=document.getElementById('fp').checked, fc=document.getElementById('fc').checked;
-  return DATA.filter(t=>!t.done&&t.s<=day&&day<=t.e&&worksOn(ukey(t.u),day)
+  return t=>(true
     &&(!selV.size||selV.has(t.vo))&&(!selR.size||selR.has(t.vo+'|'+t.ro))&&(!selU.size||selU.has(ukey(t.u)))&&(!selP.size||selP.has(t.pr||'MUST'))&&(!selF.size||selF.has(t.ph||'Geen fase'))&&(!selS.size||selS.has(t.st||'Geen status'))&&!hidden.has(ukey(t.u))
     &&(!fc||(t.f!==null&&t.f<=2))&&(fp||!t.pm)&&(!q||t.n.toLowerCase().includes(q)||t.id.toLowerCase().includes(q)));
 }
+function agendaRows(day){ const ok=agendaPass(); return DATA.filter(t=>!t.done&&t.s<=day&&day<=t.e&&worksOn(ukey(t.u),day)&&ok(t)); }
+function agendaOpen(day){ const ok=agendaPass(); return DATA.filter(t=>!t.done&&!t.pm&&t.e<day&&ok(t)).sort((a,b)=>a.e<b.e?-1:a.e>b.e?1:(a.id<b.id?-1:1)); }
 function renderAgenda(){
   if(VIEW!=='agenda')return;
   const body=document.getElementById('abody'); if(!body)return;
-  const rows=agendaRows(AD), today=iso(new Date());
+  const rows=agendaRows(AD), open=agendaOpen(AD), today=iso(new Date());
   const groups=new Map(); rows.forEach(t=>{const k=ukey(t.u); if(!groups.has(k))groups.set(k,[]); groups.get(k).push(t);});
   const e=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  let h=`<div class="adh"><b>${AD===today?'Vandaag · ':''}${dlong(AD)}</b><span>${rows.length} ${rows.length===1?'taak':'taken'} · ${groups.size} ${groups.size===1?'uitvoerder':'uitvoerders'}${HOL.includes(AD)?' · feestdag':''}</span></div>`;
+  let h=`<div class="adh"><b>${AD===today?'Vandaag · ':''}${dlong(AD)}</b><span>${rows.length} ${rows.length===1?'taak':'taken'} · ${groups.size} ${groups.size===1?'uitvoerder':'uitvoerders'}${HOL.includes(AD)?' · feestdag':''}${open.length?` · <a href="#" data-open="1" style="color:var(--deadline)">${open.length} openstaand van eerder</a>`:''}</span></div>`;
   if(!rows.length){
     let n=null; for(let d=addD(AD,1);d<=WIN_LAST;d=addD(d,1)){ if(agendaRows(d).length){n=d;break;} }
     h+=`<div class="ag"><div class="acard"><span class="t">Geen werkzaamheden gepland op deze dag.</span>${n?`<span class="r">Eerstvolgende dag met werk: <a href="#" data-go="${n}">${dlong(n)}</a></span>`:''}</div></div>`;
@@ -554,6 +556,18 @@ function renderAgenda(){
     });
     h+='</div>';
   });
+  if(open.length){
+    h+=`<div class="ag over" id="aopen"><div class="agh"><i style="background:var(--deadline)"></i>Openstaand van eerdere dagen<span>${open.length} ${open.length===1?'taak':'taken'}</span></div>`;
+    open.forEach(t=>{
+      const [lab,col]=UV[ukey(t.u)]||[t.u,'--c-overig'];
+      const pills=[`<span class="pill red">gepland t/m ${dshort(t.e)}</span>`];
+      if(t.st&&t.st!=='Geen status')pills.push(`<span class="pill">${e(t.st)}</span>`);
+      if(t.dl)pills.push(`<span class="pill ${t.e>t.dl?'red':''}">deadline ${dshort(t.dl)}</span>`);
+      if(t.pr&&t.pr!=='MUST')pills.push(`<span class="pill">${t.pr}</span>`);
+      h+=`<div class="acard"><div class="t"><small>${t.id}</small>${e(t.n)}</div><div class="r"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(${col});box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)"></i>${e(lab)} · ${e(t.v)} › ${e(t.r)}</div><div class="b">${pills.join('')}</div></div>`;
+    });
+    h+='</div>';
+  }
   body.innerHTML=h;
   const di=document.getElementById('adate'); di.min=WIN_FIRST; di.max=WIN_LAST; di.value=AD;
   document.getElementById('aprev').disabled=AD<=WIN_FIRST; document.getElementById('anext').disabled=AD>=WIN_LAST;
@@ -565,7 +579,8 @@ function goDay(d){ AD=d<WIN_FIRST?WIN_FIRST:(d>WIN_LAST?WIN_LAST:d); renderAgend
   document.getElementById('anext').addEventListener('click',()=>goDay(addD(AD,1)));
   document.getElementById('atoday').addEventListener('click',()=>{const t=iso(new Date()); goDay(t);});
   document.getElementById('adate').addEventListener('change',e=>{if(e.target.value)goDay(e.target.value);});
-  document.getElementById('abody').addEventListener('click',e=>{const a=e.target.closest('a[data-go]'); if(a){e.preventDefault();goDay(a.dataset.go);}});
+  document.getElementById('abody').addEventListener('click',e=>{const o=e.target.closest('a[data-open]'); if(o){e.preventDefault();const x=document.getElementById('aopen'); if(x)x.scrollIntoView({behavior:'smooth',block:'start'}); return;}
+    const a=e.target.closest('a[data-go]'); if(a){e.preventDefault();goDay(a.dataset.go);}});
   let x0=null,y0=null; const ab=document.getElementById('abody');
   ab.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
   ab.addEventListener('touchend',e=>{ if(x0===null)return; const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0; x0=null;
