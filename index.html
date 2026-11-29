@@ -566,7 +566,7 @@ function renderAgenda(){
       const [lab,col]=UV[ukey(t.u)]||[t.u,'--c-overig'];
       const pills=[];
       if(t.dl)pills.push(`<span class="pill ${(t.dl<AD||t.e>t.dl)?'red':''}" title="${t.dl<AD?'Deadline is verstreken':(t.e>t.dl?'Gepland einde ligt na de deadline':'')}">deadline ${dfull(t.dl)}</span>`);
-      pills.push(`<span class="pill ${t.e>t.dl&&t.dl?'red':''}">gepland t/m ${dfull(t.e)}</span>`);
+      pills.push(`<span class="pill ${t.e>t.dl&&t.dl?'red':''}" title="Geplande werkdag: ${dfull(t.s)}${t.e!==t.s?' t/m '+dfull(t.e):''}">${(()=>{const a=t.ws||t.s,z=t.dl||t.e;return a===z?'gepland '+dfull(a):'gepland '+dfull(a)+' t/m '+dfull(z);})()}</span>`);
       if(t.st&&t.st!=='Geen status')pills.push(`<span class="pill">${e(t.st)}</span>`);
       if(t.pr&&t.pr!=='MUST')pills.push(`<span class="pill">${t.pr}</span>`);
       h+=`<div class="acard"><div class="t"><small>${t.id}</small>${e(t.n)}</div><div class="r"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(${col});box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)"></i>${e(lab)} · ${e(t.v)} › ${e(t.r)}</div><div class="b">${pills.join('')}</div></div>`;
