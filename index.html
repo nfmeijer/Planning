@@ -43,6 +43,7 @@ select:focus-visible,input:focus-visible,.chip:focus-visible{outline:2px solid v
 .chip{display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:none;border:0;color:inherit;font:inherit;padding:2px 4px;border-radius:4px}
 .chip[aria-pressed=false]{opacity:.35}
 .chip i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.chip i.sw{cursor:pointer}.chip i.sw:hover{outline:2px solid var(--acc-pre);outline-offset:1px}
 .gantt{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:84vh;position:relative}
 .grid{position:relative;width:calc(var(--namew) + var(--n) * var(--dayw))}
 .hdr{position:sticky;top:0;z-index:5;background:var(--panel);display:flex;flex-direction:column}
@@ -303,6 +304,15 @@ const UV = {'Niels/Monique':['Niels/Monique','--c-niels'],'Niels':['Niels','--c-
  'Dakkappelen.nu':['Dakkappelen.nu','--c-dakk'],'KeukenMaxx':['KeukenMaxx','--c-keuken'],'Overig eenmalig':['Overig eenmalig','--c-overig'],'Vita Hypotheek':['Vita Hypotheek','--c-overig'],
  'Wachttijd':['Wachttijd','--c-wacht'],'Notaris':['Notaris','--c-overig'],'Groenhuis Makelaar':['Groenhuis Makelaar','--c-overig'],'Stucadoor':['Stucadoor','--c-stuc'],'Elektricien':['Elektricien','--c-elek'],'Foek Installatie':['Foek Installatie','--c-install']};
 const DARKBAR=new Set(['--c-install','--c-jisper','--c-tbd','--c-elek']);
+const UCOL=(()=>{try{return JSON.parse(localStorage.getItem('ucol')||'{}')||{}}catch(e){return{}}})();
+let UN=0; const UBASE={};
+Object.keys(UV).forEach(k=>{UBASE[k]=UV[k][1]; UV[k]=[UV[k][0],'--uc-'+(UN++)];});
+function addU(k){UBASE[k]='--c-overig'; UV[k]=[k,'--uc-'+(UN++)];}
+function applyU(){const st=document.documentElement.style; Object.keys(UV).forEach(k=>st.setProperty(UV[k][1],UCOL[k]||'var('+UBASE[k]+')'));}
+function saveU(){try{localStorage.setItem('ucol',JSON.stringify(UCOL));}catch(e){}}
+function darkc(c){const k=Object.keys(UV).find(x=>UV[x][1]===c); if(!k)return DARKBAR.has(c);
+  const h=UCOL[k]; if(h&&/^#[0-9a-f]{6}$/i.test(h)){const n=parseInt(h.slice(1),16);return (0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255<0.55;} return DARKBAR.has(UBASE[k]);}
+applyU();
 const ukey = u => (u==='Dakkapellen.nu'||u==='Dakkappelen.nu')?'Dakkappelen.nu':(u==='KeukenMax'?'KeukenMaxx':u);
 const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayIdx = s => Math.round((new Date(s+'T00:00:00') - START)/864e5);
@@ -337,9 +347,11 @@ function ms(id,label,sel,items,onchg){
 }
 function buildLegend(){
   const lg=document.getElementById('legend'); if(!lg)return;
+  DATA.forEach(t=>{const k=ukey(t.u); if(!UV[k]){addU(k);}}); applyU();
   const keys=[...new Set(DATA.map(t=>ukey(t.u)))].sort((a,b)=>{const ka=Object.keys(UV).indexOf(a),kb=Object.keys(UV).indexOf(b);return (ka<0?99:ka)-(kb<0?99:kb)||(a<b?-1:1);});
   lg.innerHTML='<span class="chip" style="cursor:default"><i style="background:var(--c-done)"></i>Afgerond</span><span class="chip" style="cursor:default"><i style="background:var(--deadline);width:3px"></i>Vandaag</span>'
-    +keys.map(k=>{const [l,c]=UV[k]||[k,'--c-overig'];return `<button class="chip" aria-pressed="${hidden.has(k)?'false':'true'}" data-u="${k}"><i style="background:var(${c})"></i>${l}</button>`;}).join('');
+    +keys.map(k=>{const [l,c]=UV[k]||[k,'--c-overig'];return `<button class="chip" aria-pressed="${hidden.has(k)?'false':'true'}" data-u="${k}"><i class="sw" title="Klik op het vierkantje om een eigen kleur te kiezen" style="background:var(${c})"></i>${l}</button>`;}).join('')
+    +(Object.keys(UCOL).length?'<button class="chip" id="ureset" style="text-decoration:underline">kleuren herstellen</button>':'');
 }
 function filters(){
   const floorsF=()=>[...new Set(DATA.map(t=>t.vo))].sort();
@@ -354,7 +366,20 @@ function filters(){
   ms('msu','Uitvoerder',selU,()=>[...new Set(DATA.map(t=>ukey(t.u)))].sort().map(u=>({v:u,l:(UV[u]||[u])[0]})),draw);
   const lg=document.getElementById('legend');
   buildLegend();
-  lg.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const k=b.dataset.u;
+  lg.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
+    if(b.id==='ureset'){Object.keys(UCOL).forEach(x=>delete UCOL[x]);saveU();applyU();buildLegend();draw();return;}
+    const k=b.dataset.u; if(!k)return;
+    if(e.target.closest('.sw')){
+      const sw=e.target.closest('.sw'); const m=getComputedStyle(sw).backgroundColor.match(/\d+/g)||[0,0,0];
+      const cur='#'+m.slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('');
+      document.querySelectorAll('.upick').forEach(x=>x.remove());
+      const inp=document.createElement('input'); inp.type='color'; inp.value=cur; inp.className='upick';
+      const r=sw.getBoundingClientRect(); inp.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.bottom+'px;width:1px;height:1px;opacity:0;border:0;padding:0';
+      document.body.appendChild(inp);
+      inp.addEventListener('input',()=>{UCOL[k]=inp.value;saveU();applyU();draw();});
+      inp.addEventListener('change',()=>{buildLegend();inp.remove();});
+      if(inp.showPicker){inp.showPicker();}else{inp.click();}
+      return;}
     if(hidden.has(k)){hidden.delete(k);b.setAttribute('aria-pressed','true');}else{hidden.add(k);b.setAttribute('aria-pressed','false');} draw();});
   ['fc','fp','fq'].forEach(id=>document.getElementById(id).addEventListener('input',draw));
 }
@@ -395,7 +420,7 @@ function draw(){
     const a=dayIdx(t.s), b=dayIdx(t.e), c=t.done?'--c-done':(UV[ukey(t.u)]||['','--c-overig'])[1];
     const dl = (t.dl&&!t.done) ? `<div class="dl" style="left:calc(${dayIdx(t.dl)+1} * var(--dayw) - 2px)"></div>` : '';
     html += `<div class="row${t.done?' isdone':''}" data-id="${t.id}"><div class="namecol"><span class="id">${t.id}</span><span class="nm ${t.new?'new':''}">${t.n}</span>${t.pr&&t.pr!=='MUST'?`<span class="badge" title="Prioriteit ${t.pr}">${t.pr[0]}</span>`:''}${t.p.length?`<span class="badge" title="Wacht op ${t.p.length} taak/taken">←${t.p.length}</span>`:''}</div>
-      <div class="lane">${shades}${win(t,c)}${dl}<div class="task${t.done?' done':''}${t.c&&!t.done?' crit':''}${t.pm?' post':''}" style="left:calc(${a} * var(--dayw));width:calc(${b-a+1} * var(--dayw));background:var(${c});color:${DARKBAR.has(c)?'#fff':'#101620'}">${t.done?(b-a>=3?'✓ afgerond':'✓'):(b-a>=3?(t.unc?'~':'')+t.d+' d':'')}</div></div></div>`;
+      <div class="lane">${shades}${win(t,c)}${dl}<div class="task${t.done?' done':''}${t.c&&!t.done?' crit':''}${t.pm?' post':''}" style="left:calc(${a} * var(--dayw));width:calc(${b-a+1} * var(--dayw));background:var(${c});color:${darkc(c)?'#fff':'#101620'}">${t.done?(b-a>=3?'✓ afgerond':'✓'):(b-a>=3?(t.unc?'~':'')+t.d+' d':'')}</div></div></div>`;
   });
   const g=document.getElementById('grid'); g.style.setProperty('--n',N);
   const tl = dayIdx(TARGET);
