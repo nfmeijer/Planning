@@ -263,7 +263,7 @@ function compute(csvText, OLD, NW17){
   name2id['Tegelvloer WC slopen (pot laten zitten)']='WZ058'; name2id['Wanden stucen']='WZ004'; name2id['Plafonds glad stucen']='WZ004';
   const ids=new Set(live.map(r=>r.ID)); ids.add('NW17');
   const T=[], fixed={}, pmflag=new Set();
-  const fixyear=(i,s,quiet)=>{ let x=dd(s); if(!x)return null; if(!quiet&&(x>'2027-02-01'||x<'2026-11-01')){ const y=(['01','02'].includes(x.slice(5,7)))?'2027':'2026'; const nx=y+x.slice(4); warn.push(i+': jaar in "'+s+'" gecorrigeerd naar '+nx+'.'); x=nx; } return x; };
+  const fixyear=(i,s,quiet)=>{ let x=dd(s); if(!x)return null; if(!quiet&&(x>'2027-02-28'||x<'2026-11-01')){ const y=(['01','02'].includes(x.slice(5,7)))?'2027':'2026'; const nx=y+x.slice(4); warn.push(i+': jaar in "'+s+'" gecorrigeerd naar '+nx+'.'); x=nx; } return x; };
   for(const r of live){ const i=r.ID; const o=OLD[i]||OLD[RENAME_REV[i]]||null;
     const vo=r.Verdieping, ro=r.Ruimte; let u=r.Uitvoerder||(o?o.u:'Overig eenmalig'); if(u==='Dakkapellen.nu') u='Dakkappelen.nu';
     const duRaw=r.Duur.replace(',','.'); let d, est=false; const duN=parseFloat(duRaw);
@@ -298,7 +298,7 @@ return compute;
 })();
 let RAW=SNAP; const nsf=T=>T;
 let DATA=nsf(RAW);
-const START = new Date('2026-11-16T00:00:00'), N = 91, TARGET = '2027-02-01';
+const START = new Date('2026-11-16T00:00:00'), N = 105, TARGET = '2027-02-01';
 const HOL = ['2026-12-24','2026-12-25','2027-01-01'];
 const UV = {'Niels/Monique':['Niels/Monique','--c-niels'],'Niels':['Niels','--c-niels1'],'Monique':['Monique','--c-monique'],'Frans':['Frans','--c-frans'],'Freek e.a.':['Freek e.a.','--c-freek'],
  'Parketgigant':['Parketgigant','--c-parket'],'Installateur':['Installateur','--c-install'],'Jisper':['Jisper','--c-jisper'],'Jisper - Stucadoor':['Jisper - Stucadoor','--c-jisper'],
